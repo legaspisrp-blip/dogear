@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Memory film</title>
+<!-- A HyperFrames composition. Inside Dogear it shows the real month, passed as window.DOGEAR_FILM by the page around it.
+     Opened alone it shows the sample below. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Familjen+Grotesk:wght@600;700&display=swap">
+<style>
+  html, body { margin: 0; background: #ffd02e; overflow: hidden; }
+  #main { position: relative; width: 1280px; height: 720px; overflow: hidden; background: #ffd02e; color: #1b1a1f; font-family: "Familjen Grotesk", sans-serif; }
+  .wipe { position: absolute; inset: 0; clip-path: inset(0 0 0 100%); }
+  .scene { position: absolute; inset: 0; }
+  .big { position: absolute; left: 70px; bottom: 60px; margin: 0; font-size: 210px; line-height: .84; letter-spacing: -.055em; font-weight: 700; }
+  .yr { position: absolute; left: 82px; top: 64px; margin: 0; font-size: 54px; font-weight: 600; }
+  .pal { position: absolute; right: 80px; bottom: 60px; width: 250px; } .pal svg { width: 100%; overflow: visible; }
+  .frame { position: absolute; top: 74px; width: 500px; background: #fff; padding: 22px 22px 74px; box-shadow: 0 16px 40px #0003; box-sizing: border-box; }
+  .frame img { display: block; width: 100%; height: 476px; object-fit: cover; }
+  .note { height: 476px; display: grid; place-items: center; text-align: center; font: 700 54px/1.02 Caveat, cursive; padding: 20px; box-sizing: border-box; overflow: hidden; overflow-wrap: anywhere; }
+  .tape { position: absolute; left: 50%; top: -24px; width: 170px; height: 46px; margin-left: -85px; background: #ffffffb0; }
+  .cap { position: absolute; top: 190px; width: 500px; } .cap b { display: block; font-size: 32px; font-weight: 600; margin-bottom: 14px; } .cap span { display: block; font: 700 76px/.98 Caveat, cursive; overflow-wrap: anywhere; max-height: 380px; overflow: hidden; }
+  .stamp { position: absolute; right: -54px; bottom: 10px; width: 170px; } .stamp svg { width: 100%; overflow: visible; }
+  .end { position: absolute; left: 80px; top: 150px; } .end p { margin: 0 0 26px; font-size: 54px; line-height: 1; font-weight: 600; } .end b { display: inline-block; font-size: 170px; letter-spacing: -.05em; line-height: .8; margin-right: 20px; }
+</style>
+</head>
+<body>
+<div id="main" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720"></div>
+<script>
+(function () {
+  var d = { month: "January", year: "2027", days: 12, wins: 2, buddy: "", scenes: [{ url: "", text: "Sample line: rain on the roof all morning", date: "Sat, Jan 2", stamp: "" }] };
+  try { if (window.parent !== window && window.parent.DOGEAR_FILM) d = window.parent.DOGEAR_FILM; } catch (e) {}
+  var main = document.getElementById("main"), IN = 2.4, EACH = 2.6, OUT = 3.4, n = d.scenes.length, total = IN + n * EACH + OUT, cols = ["#ff9ec4", "#8ccbff", "#8fe0b0", "#ff8a70", "#c7b8ff"];
+  main.setAttribute("data-duration", total.toFixed(2));
+  var el = function (tag, cls, parent, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; parent.appendChild(e); return e; };
+  var scene = function (id, at, dur) { var s = el("section", "scene clip", main); s.id = id; s.setAttribute("data-start", at.toFixed(2)); s.setAttribute("data-duration", dur.toFixed(2)); s.setAttribute("data-track-index", "1"); return el("div", "", s); };
+  // Colour fields first, so scenes sit on top of them.
+  for (var w = 0; w <= n; w++) { var f = el("div", "wipe", main); f.id = "w" + w; f.style.background = w === n ? "#ffd02e" : cols[w % 5]; }
+  var a = scene("s0", 0, IN); var yr = el("p", "yr", a, d.year), mo = el("h1", "big", a, d.month); if (d.month.length > 7) mo.style.fontSize = "168px"; var pal = el("div", "pal", a); pal.innerHTML = d.buddy;
+  var sc = d.scenes.map(function (s, i) {
+    var r = scene("s" + (i + 1), IN + i * EACH, EACH), left = i % 2 === 0, fr = el("div", "frame", r); fr.style.left = left ? "110px" : "670px";
+    if (s.url) { var im = el("img", "", fr); im.src = s.url; im.alt = ""; } else { var nt = el("div", "note", fr, s.text); nt.style.background = cols[(i + 2) % 5]; }
+    el("i", "tape", fr); if (s.stamp) el("div", "stamp", fr).innerHTML = s.stamp;
+    var cap = el("div", "cap", r); cap.style.left = left ? "690px" : "90px"; el("b", "", cap, s.date); var t = el("span", "", cap, s.url ? s.text : ""); if (s.text.length > 60) t.style.fontSize = "56px"; return { fr: fr, cap: cap, left: left };
+  });
+  var z = scene("s" + (n + 1), IN + n * EACH, OUT), end = el("div", "end", z), line = function (num, one, many) { var p = el("p", "", end); el("b", "", p, num); p.appendChild(document.createTextNode(num === 1 ? one : many)); };
+  line(d.days, "day kept", "days kept"); if (d.wins) line(d.wins, "win on the wall", "wins on the wall"); var pal2 = el("div", "pal", z); pal2.innerHTML = d.buddy;
+
+  window.__buildFilm = function () {
+    var tl = gsap.timeline({ paused: true });
+    tl.fromTo(mo, { y: 260, rotation: 5 }, { y: 0, rotation: 0, duration: .7, ease: "back.out(1.5)" }, .1).fromTo(yr, { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: .4 }, .55).fromTo(pal, { y: 420 }, { y: 0, duration: .7, ease: "back.out(1.7)" }, .6).to(pal, { y: -40, duration: .2, yoyo: true, repeat: 1, ease: "power2.out" }, 1.55);
+    sc.forEach(function (s, i) {
+      var at = IN + i * EACH, k = s.left ? 1 : -1;
+      tl.fromTo("#w" + i, { clipPath: s.left ? "inset(0 0 0 100%)" : "inset(100% 0 0 0)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: .4, ease: "power3.inOut" }, at - .3);
+      tl.fromTo(s.fr, { x: -760 * k, rotation: -16 * k }, { x: 0, rotation: -3 * k, duration: .65, ease: "back.out(1.25)" }, at + .02).to(s.fr, { rotation: 1.2 * k, scale: 1.035, duration: EACH - .7, ease: "none" }, at + .67);
+      tl.fromTo(s.cap, { opacity: 0, y: 46 }, { opacity: 1, y: 0, duration: .45, ease: "power3.out" }, at + .42); var st = s.fr.querySelector(".stamp"); if (st) tl.fromTo(st, { scale: 3, opacity: 0, rotation: -30 }, { scale: 1, opacity: 1, rotation: 10, duration: .3, ease: "power4.in" }, at + .85);
+    });
+    var e = IN + n * EACH; tl.fromTo("#w" + n, { clipPath: "circle(0px at 1080px 520px)" }, { clipPath: "circle(1400px at 1080px 520px)", duration: .5, ease: "power2.inOut" }, e - .3);
+    tl.fromTo(end.children, { x: -700 }, { x: 0, duration: .6, stagger: .18, ease: "back.out(1.3)" }, e + .05).fromTo(pal2, { y: 420 }, { y: 0, duration: .6, ease: "back.out(1.7)" }, e + .3).to(pal2, { y: -50, duration: .2, yoyo: true, repeat: 3, ease: "power2.out" }, e + 1.1).to({}, { duration: .1 }, total - .1);
+    window.__timelines = window.__timelines || {}; window.__timelines.main = tl;
+  };
+})();
+</script>
+<!-- The runtime reads scene times from the page, so it loads after the scenes are built. -->
+<script src="../vendor/gsap.min.js"></script>
+<script>window.__buildFilm();</script>
+<script src="../vendor/hyperframe.runtime.iife.js"></script>
+</body>
+</html>
