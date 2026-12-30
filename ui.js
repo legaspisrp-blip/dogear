@@ -14,7 +14,7 @@ function toast(msg, o = {}) {
   if (o.undo) { const b = document.createElement("button"); b.textContent = "Undo"; b.onclick = () => { t.remove(); o.undo(); }; t.append(b); }
   if (o.stay) { const b = document.createElement("button"); b.textContent = "Got it"; b.onclick = () => t.remove(); t.append(b); }
   const box = $("#toasts"), open = $("dialog[open]"); (open || document.body).append(box); // stay above an open dialog
-  box.append(t); while (box.children.length > 4) box.firstChild.remove();
+  box.append(t); while (box.children.length > 2) box.firstChild.remove();
   if (!o.stay) setTimeout(() => t.remove(), o.undo ? 7000 : Math.max(1800, msg.length * 75));
 }
 function confetti() {

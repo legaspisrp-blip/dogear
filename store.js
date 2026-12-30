@@ -1,12 +1,13 @@
 // store.js: every record lives in S[list][id].
 // Local first: records and photos are kept in this browser's IndexedDB, so the journal works offline and
 // signed out. Signed in, each record syncs on its own to the dogear_items table in Supabase; the newest edit wins.
-const LISTS = ["events", "tasks", "clients", "pages", "memories", "diary", "chats", "logs", "ideas", "challenges", "contacts", "settings"];
+const LISTS = ["events", "tasks", "clients", "pages", "memories", "diary", "chats", "logs", "ideas", "challenges", "contacts", "saves", "settings"];
 const S = { ledger: null }, SYNC = { state: "local", msg: "", email: "" };
 for (const l of LISTS) S[l] = {};
 let onData = () => {}, ready = false, dbName = "", idb = null, sb = null, me = null, pulled = "", syncing = false, again = false, timer = 0;
 const meta = {}; // "list/id" -> { at, dirty, gone }
 
+const PULLED = "~pulled" + LISTS.length; // changes when a list is added, so skipped rows are fetched again
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const pad2 = n => String(n).padStart(2, "0");
 const isoOf = d => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
@@ -23,9 +24,10 @@ const idbAll = async (db, store) => { const [k, v] = await Promise.all([idbDo(db
 const keep = (k, v) => idb ? idbDo(idb, "items", "readwrite", s => s.put(v, k)).catch(() => toast("This device is out of space, so that wasn't saved.")) : Promise.resolve();
 
 async function loadLocal(name) {
+  pulled = "";
   try { const db = await openIdb(name); idb = db; dbName = name; } catch (e) { idb = null; dbName = name; SYNC.msg = "This browser blocks saving (private window?). What you write here will be lost when you close it."; }
   for (const l of LISTS) S[l] = {}; for (const k in meta) delete meta[k];
-  if (idb) for (const [k, v] of await idbAll(idb, "items")) { if (k === "~pulled") { pulled = v; continue; } const i = k.indexOf("/"), l = k.slice(0, i); if (!S[l]) continue; meta[k] = { at: v.at, dirty: v.dirty, gone: v.gone }; if (!v.gone) S[l][k.slice(i + 1)] = v.data; }
+  if (idb) for (const [k, v] of await idbAll(idb, "items")) { if (k === PULLED) { pulled = v; continue; } const i = k.indexOf("/"), l = k.slice(0, i); if (!S[l]) continue; meta[k] = { at: v.at, dirty: v.dirty, gone: v.gone }; if (!v.gone) S[l][k.slice(i + 1)] = v.data; }
 }
 function write(l, id, data, at, dirty) {
   const k = l + "/" + id, n = { ...S[l] }; if (data) n[id] = data; else delete n[id]; S[l] = n;
@@ -91,7 +93,7 @@ async function sync() {
       for (const r of rows) { if (!S[r.list]) continue; const m = meta[r.list + "/" + r.id]; if (m && m.at >= r.edited_at) continue; write(r.list, r.id, r.deleted ? null : r.data, r.edited_at, false); changed = true; }
       const last = rows.length ? rows[rows.length - 1].updated_at : pulled, stuck = last === pulled; pulled = last; if (rows.length < 500 || stuck) break;
     }
-    await keep("~pulled", pulled); if (changed) onData();
+    await keep(PULLED, pulled); if (changed) onData();
     const dirty = Object.keys(meta).filter(k => meta[k].dirty);
     for (let i = 0; i < dirty.length; i += 40) {
       const sent = dirty.slice(i, i + 40).map(k => { const c = k.indexOf("/"), l = k.slice(0, c), id = k.slice(c + 1); return { k, at: meta[k].at, row: { user_id: who, list: l, id, data: S[l][id] || {}, edited_at: meta[k].at, deleted: !!meta[k].gone } }; });
@@ -110,7 +112,7 @@ const enter = user => me && me.id === user.id ? entering : entering = enterAs(us
 async function enterAs(user) {
   const before = dbName === "dogear" ? idb : null; // only what was written signed out moves in, never another account's journal
   me = user; SYNC.email = user.email; SYNC.state = "syncing"; pulled = "";
-  const items = before ? (await idbAll(before, "items")).filter(([k, v]) => k !== "~pulled" && !v.gone && S[k.slice(0, k.indexOf("/"))]) : [], pics = before ? await idbAll(before, "photos") : [];
+  const items = before ? (await idbAll(before, "items")).filter(([k, v]) => k[0] !== "~" && !v.gone && S[k.slice(0, k.indexOf("/"))]) : [], pics = before ? await idbAll(before, "photos") : [];
   await loadLocal("dogear-" + user.id); if (me !== user) return;
   for (const [k, v] of items) { const c = k.indexOf("/"), l = k.slice(0, c), id = k.slice(c + 1); if (!meta[k] || meta[k].at < v.at) await write(l, id, v.data, v.at, true); }
   if (idb) for (const [k, v] of pics) await idbDo(idb, "photos", "readwrite", s => s.put({ blob: v.blob, up: false }, k));
