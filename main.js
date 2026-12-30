@@ -7,6 +7,8 @@ function tabs() {
 }
 // Repaint the view and put back whatever was being typed, with the cursor where it was.
 function paint(force) {
+  if (!ready) return; const cov = onCover(); document.body.classList.toggle("cover", cov); notice();
+  if (cov) { if (shown !== "cover") { $("#view").innerHTML = coverHtml(); shown = "cover"; scrollTo(0, 0); } return; }
   const v = $("#view"), key = V.view + "|" + (V.page || ""); if (!force && V.page && shown === key && $("#stage")) return; // the editor looks after itself
   const a = document.activeElement, typed = shown === key ? $$("input[id]:not([type=checkbox]),textarea[id]", v).filter(e => e.id !== "search").map(e => [e.id, e.value]) : [], id = v.contains(a) && a.id, pos = id && a.selectionStart, end = id && a.selectionEnd, sc = scrollY;
   if (a && a.isComposing) return; v.innerHTML = VIEW[V.view](); for (const [i, val] of typed) { const e = document.getElementById(i); if (e) { e.value = val; if (i === "msg") acts.grow(e); } }
@@ -58,8 +60,9 @@ FORMS.settings = () => {
     save: x => { if (x.key && !/^sk-ant-/.test(x.key)) return "A Claude key starts with sk-ant-. Create one at platform.claude.com."; try { x.key ? localStorage.setItem(KEY, x.key) : localStorage.removeItem(KEY); localStorage.setItem(MODELKEY, x.model); } catch (e) { return "This browser won't store the key."; } const t = [...new Set(x.template.split("\n").map(s => s.trim().slice(0, 60)).filter(Boolean))].slice(0, 12); if (x.name !== (c.name || "") || x.lang !== (c.lang || "en-PH") || t.join("\n") !== template().join("\n")) setCfg({ name: x.name, lang: x.lang, template: t }); toast("Settings saved."); } };
 };
 acts.signIn = () => sb ? openForm("signin") : toast("Sign-in couldn't load. Refresh and try again.");
-FORMS.signin = () => ({ title: "Sign in", ok: "Sign in", note: "Use the same email and password as Ledger. What's already on this device moves into your account.", fields: [{ k: "email", l: "Email", t: "email", req: 1, wide: 1 }, { k: "pass", l: "Password", t: "password", req: 1, wide: 1 }], save: x => { const b = $("#dlg-form footer .main"); b.disabled = true; b.textContent = "Signing in…"; sb.auth.signInWithPassword({ email: x.email, password: x.pass }).then(({ data, error }) => { if (error) { b.disabled = false; b.textContent = "Sign in"; $("#f-err").textContent = /invalid login/i.test(error.message) ? "That email and password don't match a Ledger account." : error.message; return; } closeForm(); enter(data.user).then(() => { tabs(); if (SYNC.state === "setup") openForm("settings"); else toast("Signed in."); }); }, () => { b.disabled = false; b.textContent = "Sign in"; $("#f-err").textContent = "Can't reach the server. Check your connection."; }); return false; } });
+FORMS.signin = () => ({ title: "Sign in", ok: "Sign in", note: "Use the same email and password as Ledger. What's already on this device moves into your account.", fields: [{ k: "email", l: "Email", t: "email", req: 1, wide: 1 }, { k: "pass", l: "Password", t: "password", req: 1, wide: 1 }], save: x => { const b = $("#dlg-form footer .main"); b.disabled = true; b.textContent = "Signing in…"; login(x.email, x.pass).then(bad => { if (bad) { b.disabled = false; b.textContent = "Sign in"; $("#f-err").textContent = bad; return; } closeForm(); entering.then(() => { if (SYNC.state === "setup") openForm("settings"); else toast("Signed in."); }); }); return false; } });
 acts.signOut = async () => { closeForm(); await signOut(); toast("Signed out. This also signs you out of Ledger in this browser."); };
+onLeave = () => { if (V.page) { edFlush(); V.page = null; ED.p = null; } if (T.ctl) T.ctl.abort(); T.undo = {}; form = null; const d = $("#dlg"); document.body.append($("#toasts")); if (d.open) d.close(); d.innerHTML = ""; if ($("#film").open) acts.closeFilm(); };
 acts.copySql = async () => { const t = await (await fetch("setup.sql")).text(); await navigator.clipboard.writeText(t); toast("Copied. In Supabase open SQL Editor, paste, press Run, then come back here."); };
 acts.bellOn = async () => { if (!("Notification" in window)) return toast("This browser can't show notifications. On iPhone, add Dogear to your Home Screen first."); toast(await Notification.requestPermission() === "granted" ? "On. They ring while Dogear is open. For closed-app reminders, use Phone calendar on a plan." : "Notifications are blocked. You can change that in the browser's site settings."); };
 acts.backupNow = async () => { await backup(); toast("Backup saved to your downloads."); };
@@ -67,7 +70,8 @@ acts.restoreNow = () => { const i = document.createElement("input"); i.type = "f
 
 // ---- Start ---------------------------------------------------------------------------------------------
 if (TAB[location.hash.slice(1)]) V.view = location.hash.slice(1);
-tabs(); paint(true);
-openStore().then(() => { paint(true); remind(); setInterval(remind, 20000); if (SYNC.msg && SYNC.state !== "setup") toast(SYNC.msg, { stay: true }); }).catch(e => { console.error(e); toast("Something went wrong opening the journal. Refresh the page.", { stay: true }); });
+tabs(); document.body.classList.toggle("cover", !savedUser());
+setInterval(() => ready && remind(), 20000);
+openStore().then(() => { paint(true); remind(); if (SYNC.msg && SYNC.state !== "setup") toast(SYNC.msg, { stay: true }); }).catch(e => { console.error(e); toast("Something went wrong opening the journal. Refresh the page.", { stay: true }); });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

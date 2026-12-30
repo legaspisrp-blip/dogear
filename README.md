@@ -26,6 +26,7 @@ Without steps 2 to 4 everything still works, on that one device.
 | `scrap.js` | Scrapbook and mood board editor |
 | `talk.js` | Talking: Claude with tools, or the built-in interviewer |
 | `film.js`, `motion/memory.html` | "Play the month", a HyperFrames composition |
+| `cover.js` | Front cover with sign-in, and the signed-out strip |
 | `main.js` | Navigation, reminders, settings, sign-in |
 | `ui.js`, `art.js`, `app.css` | Forms and toasts, drawings, styles |
 | `ledger-money.js` | Copy of Ledger's `money.js`. Copy it again if Ledger's bill or payday rules change |

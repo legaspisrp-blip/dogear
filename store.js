@@ -4,7 +4,7 @@
 const LISTS = ["events", "tasks", "clients", "pages", "memories", "diary", "chats", "logs", "ideas", "challenges", "contacts", "settings"];
 const S = { ledger: null }, SYNC = { state: "local", msg: "", email: "" };
 for (const l of LISTS) S[l] = {};
-let onData = () => {}, idb = null, sb = null, me = null, pulled = "", syncing = false, again = false, timer = 0;
+let onData = () => {}, ready = false, dbName = "", idb = null, sb = null, me = null, pulled = "", syncing = false, again = false, timer = 0;
 const meta = {}; // "list/id" -> { at, dirty, gone }
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -23,7 +23,7 @@ const idbAll = async (db, store) => { const [k, v] = await Promise.all([idbDo(db
 const keep = (k, v) => idb ? idbDo(idb, "items", "readwrite", s => s.put(v, k)).catch(() => toast("This device is out of space, so that wasn't saved.")) : Promise.resolve();
 
 async function loadLocal(name) {
-  try { idb = await openIdb(name); } catch (e) { idb = null; SYNC.msg = "This browser blocks saving (private window?). What you write here will be lost when you close it."; }
+  try { const db = await openIdb(name); idb = db; dbName = name; } catch (e) { idb = null; dbName = name; SYNC.msg = "This browser blocks saving (private window?). What you write here will be lost when you close it."; }
   for (const l of LISTS) S[l] = {}; for (const k in meta) delete meta[k];
   if (idb) for (const [k, v] of await idbAll(idb, "items")) { if (k === "~pulled") { pulled = v; continue; } const i = k.indexOf("/"), l = k.slice(0, i); if (!S[l]) continue; meta[k] = { at: v.at, dirty: v.dirty, gone: v.gone }; if (!v.gone) S[l][k.slice(i + 1)] = v.data; }
 }
@@ -105,27 +105,38 @@ async function sync() {
   finally { syncing = false; if (again) { again = false; soon(); } }
 }
 function setSync(state, msg) { if (SYNC.state === state && SYNC.msg === msg) return; Object.assign(SYNC, { state, msg }); onData(); }
-async function enter(user) {
-  if (me && me.id === user.id) return; me = user; SYNC.email = user.email; SYNC.state = "syncing"; pulled = "";
-  // Whatever was written before signing in moves into the account.
-  const before = idb, items = before ? (await idbAll(before, "items")).filter(([k, v]) => k !== "~pulled" && !v.gone) : [], pics = before ? await idbAll(before, "photos") : [];
-  await loadLocal("dogear-" + user.id);
-  for (const [k, v] of items) { const c = k.indexOf("/"), l = k.slice(0, c), id = k.slice(c + 1); if (!S[l]) continue; if (!meta[k] || meta[k].at < v.at) await write(l, id, v.data, v.at, true); }
+let entering = null, onLeave = () => {};
+const enter = user => me && me.id === user.id ? entering : entering = enterAs(user);
+async function enterAs(user) {
+  const before = dbName === "dogear" ? idb : null; // only what was written signed out moves in, never another account's journal
+  me = user; SYNC.email = user.email; SYNC.state = "syncing"; pulled = "";
+  const items = before ? (await idbAll(before, "items")).filter(([k, v]) => k !== "~pulled" && !v.gone && S[k.slice(0, k.indexOf("/"))]) : [], pics = before ? await idbAll(before, "photos") : [];
+  await loadLocal("dogear-" + user.id); if (me !== user) return;
+  for (const [k, v] of items) { const c = k.indexOf("/"), l = k.slice(0, c), id = k.slice(c + 1); if (!meta[k] || meta[k].at < v.at) await write(l, id, v.data, v.at, true); }
   if (idb) for (const [k, v] of pics) await idbDo(idb, "photos", "readwrite", s => s.put({ blob: v.blob, up: false }, k));
-  if (before && idb) for (const s of ["items", "photos"]) await idbDo(before, s, "readwrite", x => x.clear());
-  onData(); await sync(); await loadLedger();
+  // Clear the signed-out copy only once every item is really in the account's copy.
+  if (before && idb && items.length + pics.length) { const there = new Set([...(await idbAll(idb, "items")), ...(await idbAll(idb, "photos"))].map(x => x[0])); if ([...items, ...pics].every(x => there.has(x[0]))) for (const s of ["items", "photos"]) await idbDo(before, s, "readwrite", x => x.clear()); }
+  flag("known", "1"); flag("guest", null); ready = true; onData(); await sync(); await loadLedger();
 }
-async function signOut() { await sync(); await sb.auth.signOut({ scope: "local" }); me = null; Object.assign(SYNC, { state: "local", msg: "", email: "" }); pulled = ""; await loadLocal("dogear"); await loadLedger(); }
+// Back to the cover. The account's copy stays on this device, unsent edits included, and opens again at the next sign-in.
+async function leave() { if (!me) return; onLeave(); me = entering = null; clearTimeout(timer); Object.assign(SYNC, { state: "local", msg: "", email: "" }); pulled = ""; await loadLocal("dogear"); await loadLedger(); }
+async function signOut() { await sync(); await sb.auth.signOut({ scope: "local" }); await leave(); }
+// The person in the saved sign-in, so the journal opens at once and offline too. If the sign-in turns out to be over, Supabase says SIGNED_OUT.
+function savedUser() { try { const t = JSON.parse(localStorage.getItem("sb-" + new URL(SUPABASE_URL).hostname.split(".")[0] + "-auth-token")); return t && t.user && t.user.id ? t.user : null; } catch (e) { return null; } }
 async function openStore() {
-  await loadLocal("dogear"); onData();
-  if (window.supabase && window.SUPABASE_URL) {
-    // Same settings as Ledger: the two sites share one address, so they share one sign-in.
-    sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit", storage: localStorage } });
-    const { data } = await sb.auth.getSession().catch(() => ({ data: {} })); if (data && data.session) await enter(data.session.user);
-  }
-  await loadLedger();
+  await loadLocal("dogear");
   setInterval(() => document.hidden || sync(), 60000);
   addEventListener("online", sync); addEventListener("visibilitychange", () => { if (document.hidden) return sync(); sync(); loadLedger(); });
+  if (window.supabase && window.SUPABASE_URL) {
+    const u = savedUser();
+    // Same settings as Ledger: the two sites share one address, so they share one sign-in.
+    sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit", storage: localStorage } });
+    // Signing in or out in Ledger, or in another tab, is followed here. (Supabase must not be called inside this callback.)
+    sb.auth.onAuthStateChange((ev, ses) => setTimeout(() => { if (ev === "SIGNED_OUT") leave(); else if (ev === "SIGNED_IN" && ses) enter(ses.user); }));
+    if (u) return enter(u);
+    const { data } = await sb.auth.getSession().catch(() => ({ data: {} })); if (data && data.session) return enter(data.session.user);
+  }
+  ready = true; onData(); await loadLedger();
 }
 
 // ---- What falls on a day ----------------------------------------------------
