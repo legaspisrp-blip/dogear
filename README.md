@@ -23,6 +23,7 @@ Without steps 2 to 4 everything still works, on that one device.
 | --- | --- |
 | `store.js` | Records, photos, sync, Ledger reading, backup |
 | `views.js` | Every screen except the two below |
+| `holidays.js` | Philippine, US and Australian holidays |
 | `save.js` | Savings challenges: 365-day, mood, lucky draw |
 | `scrap.js` | Scrapbook and mood board editor |
 | `talk.js` | Talking: Claude with tools, or the built-in interviewer |

@@ -12,7 +12,7 @@ acts.tick = e => {
   if (k === "task") moveTask(id, e.checked ? "done" : "todo");
   else { const ev = S.events[id], on = new Set(ev.doneOn || []); e.checked ? on.add(d) : on.delete(d); patch("events", id, { doneOn: [...on] }); if (e.checked) cheer(); }
 };
-acts.openItem = e => { const { k, id } = e.dataset; if (k === "event" || k === "task" || k === "contact") openForm(k, { id }); else go("money"); };
+acts.openItem = e => { const { k, id } = e.dataset; if (k === "event" || k === "task" || k === "contact") openForm(k, { id }); else if (k === "holiday") openForm("day", { d: id.slice(0, 10) }); else go("money"); };
 const cheer = () => toast(pick(["Done and dusted.", "One less thing.", "Look at you go.", "Ticked. Lovely."]));
 
 // ---- Today -----------------------------------------------------------------
@@ -59,8 +59,8 @@ acts.talk = () => { go("talk"); const p = dare && dare[1] === "talk" ? dare[0] :
 
 // ---- Calendar --------------------------------------------------------------
 const shiftM = (m, n) => { const p = m.split("-").map(Number), d = new Date(p[0], p[1] - 1 + n, 1); return isoOf(d).slice(0, 7); };
-// The calendar is for events: plans, work deadlines and birthdays. Ledger's bills and paydays stay on Today and the Ledger page.
-const calItems = d => dayItems(d).filter(i => i.k !== "bill");
+// The calendar is for events: plans, work deadlines, birthdays and holidays, with each day's memory. Ledger's bills and paydays stay on Today and the Ledger page.
+const calItems = d => [...holidays(d), ...dayItems(d).filter(i => i.k !== "bill")];
 // The next 30 days. A plan that repeats is listed once, on its next day.
 function upcoming() { const out = [], seen = new Set(); for (let i = 0; i <= 30; i++) { const d = plusDays(today(), i); for (const x of calItems(d)) { const k = x.k + x.id; if (x.done || seen.has(k)) continue; seen.add(k); out.push([d, x]); } } return out; }
 VIEW.calendar = () => {
@@ -69,15 +69,16 @@ VIEW.calendar = () => {
   const title = week ? `${fmt(ws, { month: "short", day: "numeric" })} to ${fmt(plusDays(ws, 6), { month: "short", day: "numeric" })}` : fmt(m + "-01", { month: "long", year: "numeric" });
   const grid = week ? `<div class="week">${Array.from({ length: 7 }, (_, i) => { const d = plusDays(ws, i), its = calItems(d); return `<div class="d${d === today() ? " now" : ""}"><button type="button" data-act="day" data-d="${d}"><b>${dayOf(d).getDate()}</b>${DOW[i]}</button><div>${its.map(x => dayRow(x, d)).join("") || `<p class="muted" style="padding:12px 0">Free</p>`}</div></div>`; }).join("")}</div>` :
     `<div class="cal">${DOW.map(d => `<div class="dow">${d}</div>`).join("")}${Array.from({ length: n }, (_, i) => {
-      const d = plusDays(start, i), its = calItems(d);
-      return `<div class="cell${d.slice(0, 7) === m ? "" : " out"}${d === today() ? " now" : ""}"><button type="button" class="num" data-act="day" data-d="${d}" aria-label="${fmt(d, { month: "long", day: "numeric" })}, ${its.length} ${its.length === 1 ? "event" : "events"}"><b>${dayOf(d).getDate()}</b></button>${its.map(x => `<button type="button" class="ev${x.done ? " done" : ""}" style="--c:${colour(x.c)}" data-act="openItem" data-k="${x.k}" data-id="${esc(x.id)}">${x.time ? `<small>${clock(x.time)}</small>` : ""}${esc(x.t)}</button>`).join("")}</div>`;
+      const d = plusDays(start, i), its = calItems(d), mem = calShows("mem") && S.memories[d];
+      return `<div class="cell${d.slice(0, 7) === m ? "" : " out"}${d === today() ? " now" : ""}"><button type="button" class="num" data-act="day" data-d="${d}" aria-label="${fmt(d, { month: "long", day: "numeric" })}, ${its.length} ${its.length === 1 ? "event" : "events"}"><b>${dayOf(d).getDate()}</b></button>${its.map(x => `<button type="button" class="ev${x.done ? " done" : ""}${x.by ? " hol" : ""}" style="--c:${colour(x.c)}" data-act="openItem" data-k="${x.k}" data-id="${esc(x.id)}">${x.time ? `<small>${clock(x.time)}</small>` : ""}${esc(x.t)}${x.by ? `<small>${x.by.join(" ")}</small>` : ""}</button>`).join("")}${mem ? `<button type="button" class="mem" data-act="memOpen" data-id="${d}" aria-label="Memory: ${esc(mem.text || "photo")}">${mem.photo ? ph(mem.photo) : ""}${mem.text ? `<span>${esc(mem.text)}</span>` : ""}</button>` : ""}</div>`;
     }).join("")}</div>`;
   const up = upcoming();
   return band("calendar", esc(title), "", `${btn("calStep", "", { icon: "left", name: "Previous", cls: "btn icon", id: -1 })}${btn("calNow", "Today")}${btn("calStep", "", { icon: "right", name: "Next", cls: "btn icon", id: 1 })}<button type="button" class="chip" data-act="calMode" aria-pressed="${week}">Week view</button>${btn("newEvent", "New plan", { icon: "plus", cls: "btn main" })}`) +
-    `<div class="body full">${grid}<section><h2 style="margin-bottom:12px">Upcoming</h2>${up.length ? `<div class="ups">${up.map(([d, x]) => `<button type="button" class="up" style="--c:${colour(x.c)}" data-act="openItem" data-k="${x.k}" data-id="${esc(x.id)}"><span class="date"><b>${dayOf(d).getDate()}</b>${fmt(d, { month: "short" })}</span><span class="what"><b>${esc(x.t)}</b><small>${[d === today() ? "Today" : fmt(d, { weekday: "long" }), x.time && clock(x.time), esc(x.sub || "")].filter(Boolean).join(", ")}</small></span></button>`).join("")}</div>` : `<p class="muted">Nothing in the next 30 days. Tap a day to add a plan.</p>`}</section></div>`;
+    `<div class="body full"><div><div class="chips" role="group" aria-label="Show on the calendar" style="margin-bottom:14px">${[["mem", "Memories"], ...LANDS].map(([k, l]) => `<button type="button" class="chip" data-act="calShow" data-id="${k}" aria-pressed="${calShows(k)}">${k === "mem" ? l : k + " holidays"}</button>`).join("")}</div>${grid}</div><section><h2 style="margin-bottom:12px">Upcoming</h2>${up.length ? `<div class="ups">${up.map(([d, x]) => `<button type="button" class="up" style="--c:${colour(x.c)}" data-act="openItem" data-k="${x.k}" data-id="${esc(x.id)}"><span class="date"><b>${dayOf(d).getDate()}</b>${fmt(d, { month: "short" })}</span><span class="what"><b>${esc(x.t)}</b><small>${[d === today() ? "Today" : fmt(d, { weekday: "long" }), x.time && clock(x.time), esc(x.sub || "")].filter(Boolean).join(", ")}</small></span></button>`).join("")}</div>` : `<p class="muted">Nothing in the next 30 days. Tap a day to add a plan.</p>`}</section></div>`;
 };
 // Tapping a day opens everything on it, with a line to add more.
-FORMS.day = c => { const d = c.d, its = calItems(d); return { title: fmt(d, { weekday: "long", month: "long", day: "numeric" }), v: {}, ok: "Add plan", html: its.length ? `<div>${its.map(x => dayRow(x, d)).join("")}</div>` : `<p class="muted">Nothing on this day yet.</p>`, fields: [{ k: "quick", l: "Add a plan", ph: "3pm dentist", wide: 1, req: 1 }], save: x => { const p = parsePlan(x.quick); put("events", { ...p, date: d, remind: !!p.time }); } }; };
+FORMS.day = c => { const d = c.d, its = calItems(d); return { title: fmt(d, { weekday: "long", month: "long", day: "numeric" }), v: {}, ok: "Add plan", html: (its.length ? `<div>${its.map(x => dayRow(x, d)).join("")}</div>` : `<p class="muted">Nothing on this day yet.</p>`) + (S.memories[d] ? `<div style="max-width:210px">${memCard(d)}</div>` : d <= today() ? `<div>${btn("memOpen", "Add a memory", { id: d, icon: "photo" })}</div>` : ""), fields: [{ k: "quick", l: "Add a plan", ph: "3pm dentist", wide: 1, req: 1 }], save: x => { const p = parsePlan(x.quick); put("events", { ...p, date: d, remind: !!p.time }); } }; };
+acts.calShow = e => { const k = e.dataset.id, h = new Set(cfg().calHide || []); h.has(k) ? h.delete(k) : h.add(k); setCfg({ calHide: [...h] }); };
 acts.calStep = e => { const n = +e.dataset.id; if (V.mode === "week") { V.day = plusDays(V.day, 7 * n); V.month = V.day.slice(0, 7); } else V.month = shiftM(V.month, n); paint(); };
 acts.calNow = () => { V.day = today(); V.month = V.day.slice(0, 7); paint(); };
 acts.calMode = () => { V.mode = V.mode === "week" ? "month" : "week"; if (V.mode === "week" && V.day.slice(0, 7) !== V.month) V.day = V.month + "-01"; paint(); };
