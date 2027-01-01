@@ -40,7 +40,7 @@ addEventListener("keydown", e => { if (e.target.id === "msg" && e.key === "Enter
 let drag = null; addEventListener("dragstart", e => { const t = e.target.closest && e.target.closest("[data-task]"); if (t) { drag = t.dataset.task; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", drag); } });
 addEventListener("dragover", e => { const l = drag && e.target.closest(".lane"); $$(".lane.over").forEach(x => x !== l && x.classList.remove("over")); if (l) { e.preventDefault(); l.classList.add("over"); } });
 addEventListener("drop", e => { const l = drag && e.target.closest(".lane"); if (l) { e.preventDefault(); moveTask(drag, l.dataset.lane, l.dataset.client); } drag = null; }); addEventListener("dragend", () => { drag = null; $$(".lane.over").forEach(x => x.classList.remove("over")); });
-let rs = 0; addEventListener("resize", () => { clearTimeout(rs); rs = setTimeout(() => { if (V.view === "wins") AFTER.wins(); if (V.page) selBox(); }, 150); });
+let rs = 0; addEventListener("resize", () => { clearTimeout(rs); rs = setTimeout(() => { if (V.view === "wins") AFTER.wins(); if (V.page) edResize(); }, 150); });
 addEventListener("pagehide", () => { if (V.page) edFlush(); });
 
 // ---- Reminders: checked while the site is open -------------------------------------------------------

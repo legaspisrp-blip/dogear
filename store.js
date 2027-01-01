@@ -65,6 +65,7 @@ async function savePhoto(file) {
   } catch (e) { toast(e && e.name === "QuotaExceededError" ? "This device is out of space for photos." : "That file can't be opened as a photo. JPG, PNG or WebP works best."); return null; }
   finally { URL.revokeObjectURL(u); }
 }
+async function keepPhoto(id, blob) { if (idb) await idbDo(idb, "photos", "readwrite", s => s.put({ blob, up: false }, id)); urls[id] = URL.createObjectURL(blob); soon(); }
 const pickPhotos = many => new Promise(res => {
   const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.multiple = !!many; i.style.display = "none"; document.body.append(i);
   i.onchange = async () => { const out = []; for (const f of [...i.files]) { const p = await savePhoto(f); if (p) out.push(p); } i.remove(); res(out); };
@@ -101,7 +102,7 @@ async function sync() {
       if (!me || me.id !== who) return;
       for (const x of sent) if (meta[x.k].at === x.at) { meta[x.k].dirty = false; const [l, id] = [x.row.list, x.row.id]; keep(x.k, { data: S[l][id] || null, at: x.at, dirty: false, gone: x.row.deleted }); }
     }
-    if (idb) for (const [id, p] of await idbAll(idb, "photos")) if (!p.up) { must(await sb.storage.from("documents").upload(photoPath(id), p.blob, { contentType: "image/jpeg", upsert: true })); await idbDo(idb, "photos", "readwrite", s => s.put({ blob: p.blob, up: true }, id)); }
+    if (idb) for (const [id, p] of await idbAll(idb, "photos")) if (!p.up) { must(await sb.storage.from("documents").upload(photoPath(id), p.blob, { contentType: p.blob.type || "image/jpeg", upsert: true })); await idbDo(idb, "photos", "readwrite", s => s.put({ blob: p.blob, up: true }, id)); }
     setSync("synced", "");
   } catch (e) { const w = why(e); setSync(w === "setup" ? "setup" : "error", w); }
   finally { syncing = false; if (again) { again = false; soon(); } }

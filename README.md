@@ -27,7 +27,10 @@ Without steps 2 to 4 everything still works, on that one device.
 | `save.js` | Savings challenges: 365-day, mood, lucky draw |
 | `elements.js` | Fonts, photo looks, papers, shapes and drawings for pages (font files and licences are in `fonts/`) |
 | `press.js` | Saves a page as a picture |
-| `scrap.js` | Scrapbook and mood board editor |
+| `kit.js` | Templates, text styles, textures and emoji for the editor |
+| `scrap.js` | What a scrapbook page or mood board is, and how it is drawn |
+| `studio.js` | The editor for pages and boards |
+| `cutout.js` | Background eraser, runs in the browser (model and engine in `vendor/cutout/`) |
 | `talk.js` | Talking: Claude with tools, or the built-in interviewer |
 | `film.js`, `motion/memory.html` | "Play the month", a HyperFrames composition |
 | `cover.js` | Front cover with sign-in, and the signed-out strip |
