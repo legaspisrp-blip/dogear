@@ -25,6 +25,8 @@ Without steps 2 to 4 everything still works, on that one device.
 | `views.js` | Every screen except the two below |
 | `holidays.js` | Philippine, US and Australian holidays |
 | `save.js` | Savings challenges: 365-day, mood, lucky draw |
+| `elements.js` | Fonts, photo looks, papers, shapes and drawings for pages (font files and licences are in `fonts/`) |
+| `press.js` | Saves a page as a picture |
 | `scrap.js` | Scrapbook and mood board editor |
 | `talk.js` | Talking: Claude with tools, or the built-in interviewer |
 | `film.js`, `motion/memory.html` | "Play the month", a HyperFrames composition |
