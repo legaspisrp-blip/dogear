@@ -32,6 +32,8 @@ const run = (n, e, ev) => { if (!acts[n]) return; const r = acts[n](e, ev); if (
 addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b && !b.disabled) run(b.dataset.act, b, e); });
 addEventListener("input", e => { if (e.target.dataset.inp) run(e.target.dataset.inp, e.target); }); addEventListener("change", e => { if (e.target.dataset.chg) run(e.target.dataset.chg, e.target); });
 addEventListener("submit", e => { const n = e.target.dataset.sub; if (n) { e.preventDefault(); run(n, e.target); } });
+$("#dlg").addEventListener("click", e => { if ($(".mview") && e.target.matches("#dlg, .mview")) closeMore(); });
+$("#dlg").addEventListener("keydown", e => { const b = { ArrowLeft: ".mview .left", ArrowRight: ".mview .right" }[e.key], t = b && $(b); if (t) { e.preventDefault(); t.click(); } });
 $("#dlg").addEventListener("cancel", e => { e.preventDefault(); form ? closeForm() : closeMore(); }); $("#film").addEventListener("cancel", e => { e.preventDefault(); acts.closeFilm(); });
 addEventListener("keydown", e => { if (e.target.id === "msg" && e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer:fine)").matches) { e.preventDefault(); run("send"); } });
 // Tasks can be dragged between lanes and desks; the arrow button does the same on a phone.
