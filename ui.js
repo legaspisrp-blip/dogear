@@ -45,7 +45,7 @@ function openForm(name, ctx = {}, vals) {
 }
 function drawForm(v) {
   const s = form.spec;
-  $("#dlg").innerHTML = `<form id="dlg-form"><header><h2>${esc(s.title)}</h2>${btn("closeForm", "", { cls: "btn icon", icon: "x", name: "Close" })}</header>${s.note ? `<p class="muted">${esc(s.note)}</p>` : ""}<div class="flds">${s.fields.map(f => field(f, v[f.k])).join("")}</div><p class="err" id="f-err" role="alert"></p><footer>${s.del ? btn("formDelete", "Delete", { cls: "btn quiet", icon: "trash" }) : ""}${(s.extra || []).map(([a, l, i]) => btn(a, l, { cls: "btn", icon: i })).join("")}<button class="btn main">${esc(s.ok || "Save")}</button></footer></form>`;
+  $("#dlg").innerHTML = `<form id="dlg-form"><header><h2>${esc(s.title)}</h2>${btn("closeForm", "", { cls: "btn icon", icon: "x", name: "Close" })}</header>${s.note ? `<p class="muted">${esc(s.note)}</p>` : ""}${s.html || ""}<div class="flds">${s.fields.map(f => field(f, v[f.k])).join("")}</div><p class="err" id="f-err" role="alert"></p><footer>${s.del ? btn("formDelete", "Delete", { cls: "btn quiet", icon: "trash" }) : ""}${(s.extra || []).map(([a, l, i]) => btn(a, l, { cls: "btn", icon: i })).join("")}<button class="btn main">${esc(s.ok || "Save")}</button></footer></form>`;
   $("#dlg-form").onsubmit = e => { e.preventDefault(); const vals = formVals(), bad = s.save(vals); if (typeof bad === "string") { $("#f-err").textContent = bad; return; } if (bad !== false) closeForm(); };
 }
 function closeForm() { form = null; const d = $("#dlg"); document.body.append($("#toasts")); if (d.open) d.close(); d.innerHTML = ""; onData(); }

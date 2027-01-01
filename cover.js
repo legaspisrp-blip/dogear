@@ -10,7 +10,7 @@ const BITS = (() => {
       `<div class="fchat"><p class="msg u">Finished the reel! So tired. Remind me tomorrow 9am to send the invoice</p><p class="msg a">You did it. What was the best bit?</p><div class="saved"><span class="btn sm">${icon("check", 16)}Diary updated</span><span class="btn sm">${icon("check", 16)}Invoice, 9 am</span></div></div>`],
     ["#ff8a70", "Photos go in with tape", "Scrapbook pages and mood boards with stickers, handwriting and a pen. A month of memories plays back as a film.",
       `<div class="fpics"><figure>${pic("#8ccbff", "#ffd02e", "#1c9d5b")}<figcaption>beach at 6 am</figcaption></figure><figure>${pic("#c7b8ff", "#fff", "#ff5b45")}<figcaption>the long way home</figcaption></figure><i>${sticker("star")}</i><i>${sticker("coffee")}</i></div>`],
-    ["#ffb35c", "Work stays on its own desk", "One coloured board per client, with deadlines on the same calendar as your birthdays, bills and paydays.",
+    ["#ffb35c", "Work stays on its own desk", "One coloured board per client, with deadlines on the same calendar as your plans and birthdays.",
       `<div class="fdesks"><div style="--c:#c7b8ff"><b>Client one</b><span>Send first cut</span><span>Thumbnails</span></div><div style="--c:#8fe0b0"><b>Client two</b><span>Approve captions</span></div></div>`],
     ["#c6e35a", "Proof that you did it", "Money earned, weight lost, and something new to try every Saturday, Sunday or Monday. Wins go on the wall with a photo.",
       `<div class="fwins">${["crown", "rocket", "heart", "bolt"].map(s => `<i>${sticker(s)}</i>`).join("")}</div>`]
